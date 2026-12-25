@@ -104,7 +104,9 @@ func _reset_values():
 	buffer_increases = 0
 
 func _physics_process(delta):
-	if not multiplayer.has_multiplayer_peer():
+	# A closed ENet peer can still be assigned until the next network poll.
+	var peer := multiplayer.multiplayer_peer
+	if not peer or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return
 	
 	if multiplayer.is_server():

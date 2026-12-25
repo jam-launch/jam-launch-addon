@@ -33,11 +33,15 @@ var host_regions: Dictionary = {}
 @onready var host_btn: Button = $CC/M/M/PageStack/HostGame/HB/Host
 
 @onready var guest_auth_ui: VBoxContainer = $CC/M/M/PageStack/GjwtEntry/Entry/Manual/Guest
+@onready var guest_auth_btn: Button = guest_auth_ui.get_node("GuestAuth")
 @onready var local_launch_ui: VBoxContainer = $CC/M/M/PageStack/GjwtEntry/Entry/Manual/Local
 
 const REFRESH_NORMAL = 4.0
 const REFRESH_FAST = 2.0
 const REFRESH_SLOW = 5.0
+# Approximate total startup times, including the DNS wait for secure WebSockets.
+const ENET_START_SECONDS := 25
+const WEBSOCKET_START_SECONDS := 50
 @onready var session_refresh_timer: Timer = $CC/M/M/PageStack/Session/SessionRefresh
 @onready var join_code_btn: Button = $CC/M/M/PageStack/Session/M/VB/JoinInfo/JoinCodeCopy
 @onready var start_game_btn: Button = $CC/M/M/PageStack/Session/M/VB/StartBox/StartGame
@@ -81,9 +85,21 @@ var session_result: JamClientApi.GameSessionResult = null:
 			
 			if session_result.busy_progress() < 1.0:
 				session_server_progress.value = 100 * session_result.busy_progress()
+				%StartupEstimate.text = _startup_estimate(session_result.created_at)
 				session_server_progress.get_parent().visible = true
 			else:
 				start_game_btn.visible = true
+
+func _startup_estimate(created_at: String) -> String:
+	var total := WEBSOCKET_START_SECONDS if jam_connect.is_websocket_mode() else ENET_START_SECONDS
+	if created_at.is_empty():
+		return "Usually ready in %d seconds" % total
+	# Use the session's age so joining a lobby or refreshing it doesn't restart the estimate.
+	var started := Time.get_unix_time_from_datetime_string(created_at)
+	var elapsed := maxi(0, int(Time.get_unix_time_from_system()) - started)
+	if elapsed >= total:
+		return "Still starting the server…"
+	return "Ready in about %d seconds" % (5 * ceili((total - elapsed) / 5.0))
 
 func _ready():
 	var gid_parts = game_id.split("-")
@@ -98,10 +114,7 @@ func _ready():
 		dev_tools.visible = false
 		local_launch_ui.visible = false
 	
-	var allow_guests = await client_api.check_guests_allowed()
-	jam_connect.allow_guests = not allow_guests.errored
-	guest_auth_ui.visible = jam_connect.allow_guests
-	
+	set_enable_deployments(jam_connect.has_deployment)
 	device_auth.active_auth.connect(_on_active_device_auth)
 	device_auth.has_token.connect(_set_gjwt)
 	jam_connect.gjwt_acquired.connect(_on_gjwt_acquired)
@@ -113,12 +126,18 @@ func _ready():
 	else:
 		pages.show_page_node(gjwt_page, false)
 	
-	if not jam_connect.has_deployment:
-		set_enable_deployments(false)
-	
 	jam_connect.local_player_joining.connect(_on_joining_game)
 	jam_connect.local_player_left.connect(_on_leaving_game)
-	
+
+	# Keep login responsive while the guest button waits for the release settings.
+	if not jam_connect.has_deployment:
+		guest_auth_ui.hide()
+		return
+	var allow_guests := await client_api.check_guests_allowed()
+	jam_connect.allow_guests = not allow_guests.errored
+	guest_auth_btn.get_node("BusyCircle").hide()
+	guest_auth_btn.disabled = not jam_connect.allow_guests
+	guest_auth_ui.visible = jam_connect.allow_guests
 
 var hosting_name_map = {
 	"us-east-1": "Virginia",
@@ -163,7 +182,8 @@ func _on_gjwt_fetch_busy(busy: bool):
 func _on_gjwt_acquired():
 	pages.show_page_node(home_page, false)
 	logged_in.text = "Logged in as\n%s" % jam_client.jwt.username
-	_get_hosting_info.call_deferred()
+	if jam_connect.has_deployment:
+		_get_hosting_info()
 
 var joined_players = {}
 
@@ -270,6 +290,9 @@ func _on_start_join_pressed():
 	pages.show_page_node(join_code_page)
 
 func _on_start_host_pressed():
+	if host_region_select.item_count == 0:
+		_get_hosting_info()
+		return
 	pages.show_page_node(host_page)
 
 func _on_host_pressed():
@@ -372,13 +395,14 @@ func _on_join_code_back_pressed():
 
 func _on_start_game_pressed():
 	if session_result and session_result.busy_progress() == 1.0:
-		session_refresh_timer.stop()
 		var addr := session_result.address
 		var addrParts := addr.rsplit(":", false, 1)
-		if len(addrParts) < 2:
+		var port := addrParts[1].to_int() if len(addrParts) == 2 and addrParts[1].is_valid_int() else 0
+		if port < 1 or port > 65535:
 			show_error("cannot start game without a valid session address", 5.0)
 			return
-		jam_client.client_session_request(addrParts[0], addrParts[1].to_int(), session_token)
+		session_refresh_timer.stop()
+		jam_client.client_session_request(addrParts[0], port, session_token)
 	else:
 		show_error("cannot start game without a session that is ready", 5.0)
 		return
@@ -410,7 +434,9 @@ func _on_guest_auth_pressed() -> void:
 
 
 func _on_host_info_lock_lock_changed(locked: bool) -> void:
-	start_host.disabled = locked
+	start_host.disabled = locked or not jam_connect.has_deployment
+	start_host.get_node("BusyCircle").visible = locked
+	start_host.text = "Host Game" if locked or host_region_select.item_count > 0 else "Retry Hosting"
 
 
 func _on_join_selected_pressed() -> void:

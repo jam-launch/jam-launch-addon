@@ -91,12 +91,12 @@ func server_start(args: Dictionary):
 		else:
 			print("Setting up certificates for secure websockets...")
 			var extra_downloads := OS.get_environment("EXTRA_DOWNLOAD_URLS")
-			if len(extra_downloads) < 0:
+			if extra_downloads.is_empty():
 				push_error("FATAL: Missing EXTRA_DOWNLOAD_URLS environment variable for cert and key downloads")
 				get_tree().quit(1)
 				return
 			var extras = JSON.parse_string(extra_downloads)
-			if extras == null:
+			if not extras is Dictionary:
 				push_error("FATAL: EXTRA_DOWNLOAD_URLS environment variable failed to parse as valid JSON")
 				get_tree().quit(1)
 				return
@@ -117,13 +117,13 @@ func server_start(args: Dictionary):
 			key = CryptoKey.new()
 			err = key.load_from_string(key_res.value as String)
 			if err != OK:
-				push_error("FATAL: Failed to load server key %s" % key_res.value)
+				push_error("FATAL: Failed to load server key (code %d)" % err)
 				get_tree().quit(1)
 				return
 			cert = X509Certificate.new()
 			err = cert.load_from_string(cert_res.value as String)
 			if err != OK:
-				push_error("FATAL: Failed to load server cert %s" % cert_res.value)
+				push_error("FATAL: Failed to load server cert (code %d)" % err)
 				get_tree().quit(1)
 				return
 		err = peer.create_server(listen_port, "*", TLSOptions.server(key, cert))
@@ -180,7 +180,6 @@ func _auth_callback(peer_id: int, data: PackedByteArray):
 	var data_obj = JSON.parse_string(data_json)
 	if data_obj == null:
 		printerr("Invalid JSON auth data provided by peer %d" % peer_id)
-	print("peer ", peer_id, ", data: ", data_obj)
 	
 	var username := data_obj["username"] as String
 	if peer_id in peer_usernames:
@@ -213,11 +212,11 @@ func _check_auth(username: String, join_token: String) -> JamError:
 		if join_token == "localdev":
 			return JamError.ok()
 		else:
-			return JamError.err("Failed local dev auth for %s - token %s" % [username, join_token])
+			return JamError.err("Failed local dev auth for %s" % username)
 		
 	var res := await callback_api.check_token(username, join_token)
 	if res.errored:
-		return JamError.err("Failed verification of join token for %s (%s) - %s" % [username, join_token, res.error_msg])
+		return JamError.err("Failed verification of join token for %s - %s" % [username, res.error_msg])
 	else:
 		return JamError.ok()
 

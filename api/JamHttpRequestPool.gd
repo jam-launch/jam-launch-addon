@@ -15,7 +15,7 @@ class ScopedClient:
 		http.in_use = true
 	
 	func _notification(what):
-		if what == NOTIFICATION_PREDELETE:
+		if what == NOTIFICATION_PREDELETE and is_instance_valid(http):
 			http.in_use = false
 
 func get_client() -> ScopedClient:

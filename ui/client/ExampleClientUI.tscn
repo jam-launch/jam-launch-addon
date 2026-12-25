@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3 uid="uid://budt7j02akqui"]
+[gd_scene load_steps=16 format=3 uid="uid://budt7j02akqui"]
 
 [ext_resource type="Script" path="res://addons/jam_launch/ui/client/ExampleClientUI.gd" id="1_8fen7"]
 [ext_resource type="Theme" uid="uid://k50541hp21mg" path="res://addons/jam_launch/themes/client_ui/big_theme.tres" id="1_onvdi"]
@@ -11,6 +11,7 @@
 [ext_resource type="Texture2D" uid="uid://bngi27f78gf5m" path="res://addons/jam_launch/assets/icons/content_paste_go.svg" id="7_gr1xc"]
 [ext_resource type="Texture2D" uid="uid://xgronrdov2w5" path="res://addons/jam_launch/assets/icons/arrow_back.svg" id="8_qxrcb"]
 [ext_resource type="Texture2D" uid="uid://cobvhpq2eahrk" path="res://addons/jam_launch/assets/icons/settings.svg" id="9_2myoa"]
+[ext_resource type="StyleBox" uid="uid://uvmuwlqhe2og" path="res://addons/jam_launch/themes/client_ui/big_button_box_normal.tres" id="10_check"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_jk1cv"]
 
@@ -71,7 +72,6 @@ auth_mode = 0
 layout_mode = 2
 
 [node name="Guest" type="VBoxContainer" parent="CC/M/M/PageStack/GjwtEntry/Entry/Manual"]
-visible = false
 layout_mode = 2
 
 [node name="Or" type="Label" parent="CC/M/M/PageStack/GjwtEntry/Entry/Manual/Guest"]
@@ -84,7 +84,23 @@ layout_mode = 2
 
 [node name="GuestAuth" type="Button" parent="CC/M/M/PageStack/GjwtEntry/Entry/Manual/Guest"]
 layout_mode = 2
+theme_override_colors/font_disabled_color = Color(0.75, 0.75, 0.75, 1)
+theme_override_styles/disabled = ExtResource("10_check")
+disabled = true
 text = "Play as Guest"
+
+[node name="BusyCircle" parent="CC/M/M/PageStack/GjwtEntry/Entry/Manual/Guest/GuestAuth" instance=ExtResource("4_lbmx5")]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = -40.0
+offset_top = -14.0
+offset_right = -12.0
+offset_bottom = 14.0
+grow_horizontal = 0
+mouse_filter = 2
 
 [node name="Local" type="VBoxContainer" parent="CC/M/M/PageStack/GjwtEntry/Entry/Manual"]
 layout_mode = 2
@@ -142,8 +158,25 @@ size_flags_horizontal = 3
 text = "Join Game"
 
 [node name="StartHost" type="Button" parent="CC/M/M/PageStack/Home/VB"]
+custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
+theme_override_colors/font_disabled_color = Color(0.75, 0.75, 0.75, 1)
+theme_override_styles/disabled = ExtResource("10_check")
 text = "Host Game"
+
+[node name="BusyCircle" parent="CC/M/M/PageStack/Home/VB/StartHost" instance=ExtResource("4_lbmx5")]
+visible = false
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = -40.0
+offset_top = -14.0
+offset_right = -12.0
+offset_bottom = 14.0
+grow_horizontal = 0
+mouse_filter = 2
 
 [node name="DevTools" type="MenuButton" parent="CC/M/M/PageStack/Home/VB"]
 layout_mode = 2
@@ -425,19 +458,30 @@ visible = false
 layout_mode = 2
 text = "Start Game"
 
-[node name="Busy" type="MarginContainer" parent="CC/M/M/PageStack/Session/M/VB/StartBox"]
+[node name="Busy" type="VBoxContainer" parent="CC/M/M/PageStack/Session/M/VB/StartBox"]
 layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="Status" type="HBoxContainer" parent="CC/M/M/PageStack/Session/M/VB/StartBox/Busy"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="BusyCircle" parent="CC/M/M/PageStack/Session/M/VB/StartBox/Busy/Status" instance=ExtResource("4_lbmx5")]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+
+[node name="StartupEstimate" type="Label" parent="CC/M/M/PageStack/Session/M/VB/StartBox/Busy/Status"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Starting server…"
 
 [node name="ProgressBar" type="ProgressBar" parent="CC/M/M/PageStack/Session/M/VB/StartBox/Busy"]
-custom_minimum_size = Vector2(200, 5)
+custom_minimum_size = Vector2(200, 8)
 layout_mode = 2
-size_flags_vertical = 1
 show_percentage = false
-
-[node name="BusyCircle" parent="CC/M/M/PageStack/Session/M/VB/StartBox/Busy" instance=ExtResource("4_lbmx5")]
-custom_minimum_size = Vector2(0, 40)
-layout_mode = 2
-padding_ratio = 0.15
 
 [node name="HB" type="HBoxContainer" parent="CC/M/M/PageStack/Session/M/VB"]
 layout_mode = 2

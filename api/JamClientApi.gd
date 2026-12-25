@@ -53,6 +53,7 @@ class SessionListingResult:
 class GameSessionResult:
 	extends JamHttpBase.Result
 	var session_id: String = ""
+	var created_at: String = ""
 	var status: SessionStatus = SessionStatus.UNKNOWN
 	var region: String = ""
 	var address: String = ""
@@ -73,6 +74,8 @@ class GameSessionResult:
 		
 		gres.status = SessionStatus.get(res.data["state"], SessionStatus.UNKNOWN)
 		gres.session_id = res.data["id"]
+		if res.data.get("createdAt") is String:
+			gres.created_at = res.data["createdAt"]
 		gres.region = res.data["region"]
 		for p in res.data["players"]:
 			var pinfo = PlayerInfo.new()
@@ -81,7 +84,7 @@ class GameSessionResult:
 			if "joinToken" in p:
 				pinfo.token = p["joinToken"]
 		
-		if "address" in res.data:
+		if res.data.get("address") is String:
 			gres.address = res.data["address"]
 			
 		if "joinCode" in res.data:
@@ -107,7 +110,8 @@ class GameSessionResult:
 			return 3.0 / 6.0
 		elif status == SessionStatus.ACTIVATING:
 			return 4.0 / 6.0
-		elif status == SessionStatus.RUNNING:
+		# The game and provisioner report readiness and the address independently.
+		elif status == SessionStatus.RUNNING or (status == SessionStatus.READY and address.is_empty()):
 			return 5.0 / 6.0
 		elif status == SessionStatus.READY:
 			return 1.0

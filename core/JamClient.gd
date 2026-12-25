@@ -113,15 +113,19 @@ func client_session_request(host: String, port: int, token: String):
 	var peer
 	var err
 	if _jc.network_mode == "websocket":
-		var chain: X509Certificate = null
+		var tls := TLSOptions.client()
 		if host == "localhost" and OS.is_debug_build():
 			var localchain = await _jc.fetch_dev_localhost_cert()
 			if localchain != null:
-				chain = X509Certificate.new()
-				chain.load_from_string(localchain as String)
+				var chain := X509Certificate.new()
+				if chain.load_from_string(localchain as String) == OK:
+					tls = TLSOptions.client(chain)
+			elif token == "localdev":
+				# A local debug server without the editor proxy creates its own certificate.
+				tls = TLSOptions.client_unsafe()
 			
 		peer = WebSocketMultiplayerPeer.new()
-		err = peer.create_client("wss://%s:%d" % [host, port], TLSOptions.client_unsafe(chain))
+		err = peer.create_client("wss://%s:%d" % [host, port], tls)
 	else:
 		peer = ENetMultiplayerPeer.new()
 		err = peer.create_client(host, port)
